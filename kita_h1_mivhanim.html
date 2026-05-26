@@ -1,0 +1,174 @@
+
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: var(--font-sans); }
+  .header { text-align: center; padding: 2rem 1rem 1.5rem; border-bottom: 0.5px solid var(--color-border-tertiary); }
+  .header h1 { font-size: 28px; font-weight: 500; color: var(--color-text-primary); letter-spacing: -0.5px; }
+  .header p { font-size: 14px; color: var(--color-text-secondary); margin-top: 4px; }
+  .admin-bar { display: flex; align-items: center; gap: 8px; padding: 1rem 1.25rem; background: var(--color-background-secondary); border-bottom: 0.5px solid var(--color-border-tertiary); }
+  .admin-bar input { font-size: 13px; padding: 6px 10px; border: 0.5px solid var(--color-border-secondary); border-radius: var(--border-radius-md); background: var(--color-background-primary); color: var(--color-text-primary); width: 160px; }
+  .admin-bar button { font-size: 13px; padding: 6px 14px; border: 0.5px solid var(--color-border-secondary); border-radius: var(--border-radius-md); background: var(--color-background-primary); color: var(--color-text-primary); cursor: pointer; }
+  .admin-bar button:hover { background: var(--color-background-tertiary); }
+  .admin-bar .status { font-size: 12px; color: var(--color-text-secondary); margin-left: auto; }
+  .exam-list { padding: 1.25rem; display: flex; flex-direction: column; gap: 10px; }
+  .exam-card { background: var(--color-background-primary); border: 0.5px solid var(--color-border-tertiary); border-radius: var(--border-radius-lg); padding: 1rem 1.25rem; display: flex; align-items: center; gap: 12px; }
+  .exam-card .subject-icon { width: 40px; height: 40px; border-radius: var(--border-radius-md); display: flex; align-items: center; justify-content: center; font-size: 20px; flex-shrink: 0; }
+  .exam-card .info { flex: 1; min-width: 0; }
+  .exam-card .subject { font-size: 15px; font-weight: 500; color: var(--color-text-primary); }
+  .exam-card .date-row { font-size: 13px; color: var(--color-text-secondary); margin-top: 2px; }
+  .exam-card .badge { font-size: 11px; padding: 3px 10px; border-radius: 99px; font-weight: 500; white-space: nowrap; }
+  .badge-soon { background: #FAEEDA; color: #633806; }
+  .badge-upcoming { background: #E6F1FB; color: #0C447C; }
+  .badge-past { background: #F1EFE8; color: #444441; }
+  .admin-actions { display: none; gap: 6px; }
+  .admin-actions.visible { display: flex; }
+  .admin-actions button { font-size: 12px; padding: 4px 10px; border: 0.5px solid var(--color-border-tertiary); border-radius: var(--border-radius-md); background: var(--color-background-secondary); color: var(--color-text-secondary); cursor: pointer; }
+  .admin-actions button:hover { color: var(--color-text-danger); border-color: var(--color-border-danger); }
+  .add-form { display: none; background: var(--color-background-secondary); border: 0.5px solid var(--color-border-tertiary); border-radius: var(--border-radius-lg); padding: 1.25rem; margin: 0 1.25rem 1rem; flex-direction: column; gap: 10px; }
+  .add-form.visible { display: flex; }
+  .add-form input, .add-form select { font-size: 14px; padding: 8px 12px; border: 0.5px solid var(--color-border-secondary); border-radius: var(--border-radius-md); background: var(--color-background-primary); color: var(--color-text-primary); }
+  .add-form .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .add-form button.primary { background: var(--color-text-primary); color: var(--color-background-primary); border: none; padding: 8px 18px; border-radius: var(--border-radius-md); font-size: 14px; cursor: pointer; }
+  .empty { text-align: center; padding: 2.5rem 1rem; color: var(--color-text-tertiary); font-size: 14px; }
+  .lock-icon { font-size: 16px; color: var(--color-text-tertiary); }
+</style>
+
+<h2 class="sr-only">לוח מיבחנים של כיתה ה׳1 — ניהול מיבחנים עם סיסמת מנהל</h2>
+
+<div class="header">
+  <h1>כיתה ה׳1 — מיבחנים</h1>
+  <p>לוח מועדי המיבחנים של הכיתה</p>
+</div>
+
+<div class="admin-bar" dir="rtl">
+  <i class="ti ti-lock lock-icon" aria-hidden="true"></i>
+  <input type="password" id="pw-input" placeholder="סיסמת מנהל..." />
+  <button onclick="tryLogin()">כניסה</button>
+  <span class="status" id="status-msg"></span>
+</div>
+
+<div class="add-form" id="add-form" dir="rtl">
+  <div class="row">
+    <input type="text" id="new-subject" placeholder="מקצוע (למשל: מתמטיקה)" />
+    <input type="date" id="new-date" />
+  </div>
+  <div class="row">
+    <input type="text" id="new-topic" placeholder="נושא (אופציונלי)" />
+    <select id="new-emoji">
+      <option value="📐">📐 מתמטיקה</option>
+      <option value="📖">📖 עברית</option>
+      <option value="🔬">🔬 מדעים</option>
+      <option value="🌍">🌍 גיאוגרפיה</option>
+      <option value="📜">📜 היסטוריה</option>
+      <option value="🧪">🧪 ניסויים</option>
+      <option value="📝">📝 כללי</option>
+    </select>
+  </div>
+  <button class="primary" onclick="addExam()">הוסף מיבחן</button>
+</div>
+
+<div class="exam-list" id="exam-list" dir="rtl"></div>
+
+<script>
+const ADMIN_PASSWORD = "h1admin";
+let isAdmin = false;
+let exams = [];
+
+async function loadExams() {
+  try {
+    const r = await window.storage.get('exams_h1');
+    if (r && r.value) exams = JSON.parse(r.value);
+    else exams = [
+      { id: 1, subject: "מתמטיקה", topic: "שברים", date: "2026-06-05", emoji: "📐" },
+      { id: 2, subject: "עברית", topic: "כתיב וניקוד", date: "2026-06-10", emoji: "📖" },
+      { id: 3, subject: "מדעים", topic: "מערכת השמש", date: "2026-06-18", emoji: "🔬" },
+    ];
+  } catch(e) {
+    exams = [
+      { id: 1, subject: "מתמטיקה", topic: "שברים", date: "2026-06-05", emoji: "📐" },
+      { id: 2, subject: "עברית", topic: "כתיב וניקוד", date: "2026-06-10", emoji: "📖" },
+      { id: 3, subject: "מדעים", topic: "מערכת השמש", date: "2026-06-18", emoji: "🔬" },
+    ];
+  }
+  renderExams();
+}
+
+async function saveExams() {
+  try { await window.storage.set('exams_h1', JSON.stringify(exams)); } catch(e) {}
+}
+
+function tryLogin() {
+  const pw = document.getElementById('pw-input').value;
+  const msg = document.getElementById('status-msg');
+  if (pw === ADMIN_PASSWORD) {
+    isAdmin = true;
+    msg.textContent = "✓ מנהל מחובר";
+    msg.style.color = "var(--color-text-success)";
+    document.getElementById('add-form').classList.add('visible');
+    renderExams();
+  } else {
+    msg.textContent = "סיסמה שגויה";
+    msg.style.color = "var(--color-text-danger)";
+  }
+}
+
+function getBadge(dateStr) {
+  const today = new Date(); today.setHours(0,0,0,0);
+  const d = new Date(dateStr);
+  const diff = Math.round((d - today) / 86400000);
+  if (diff < 0) return { label: "עבר", cls: "badge-past" };
+  if (diff <= 7) return { label: diff === 0 ? "היום!" : `עוד ${diff} ימים`, cls: "badge-soon" };
+  return { label: formatDate(dateStr), cls: "badge-upcoming" };
+}
+
+function formatDate(dateStr) {
+  const d = new Date(dateStr);
+  return d.toLocaleDateString('he-IL', { day: 'numeric', month: 'long' });
+}
+
+function renderExams() {
+  const list = document.getElementById('exam-list');
+  const sorted = [...exams].sort((a, b) => new Date(a.date) - new Date(b.date));
+  if (sorted.length === 0) {
+    list.innerHTML = '<div class="empty">אין מיבחנים מתוכננים כרגע</div>';
+    return;
+  }
+  list.innerHTML = sorted.map(exam => {
+    const badge = getBadge(exam.date);
+    return `
+      <div class="exam-card">
+        <div class="subject-icon" style="background:var(--color-background-secondary)">${exam.emoji}</div>
+        <div class="info">
+          <div class="subject">${exam.subject}${exam.topic ? ' — ' + exam.topic : ''}</div>
+          <div class="date-row">${formatDate(exam.date)}</div>
+        </div>
+        <span class="badge ${badge.cls}">${badge.label}</span>
+        <div class="admin-actions ${isAdmin ? 'visible' : ''}">
+          <button onclick="deleteExam(${exam.id})"><i class="ti ti-trash" aria-hidden="true"></i></button>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function addExam() {
+  const subject = document.getElementById('new-subject').value.trim();
+  const date = document.getElementById('new-date').value;
+  const topic = document.getElementById('new-topic').value.trim();
+  const emoji = document.getElementById('new-emoji').value;
+  if (!subject || !date) { alert('נא למלא מקצוע ותאריך'); return; }
+  exams.push({ id: Date.now(), subject, topic, date, emoji });
+  saveExams();
+  renderExams();
+  document.getElementById('new-subject').value = '';
+  document.getElementById('new-date').value = '';
+  document.getElementById('new-topic').value = '';
+}
+
+async function deleteExam(id) {
+  exams = exams.filter(e => e.id !== id);
+  saveExams();
+  renderExams();
+}
+
+loadExams();
+</script>
